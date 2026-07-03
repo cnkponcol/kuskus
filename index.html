@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gesture FX Mobile</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #fff;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #151427 0%, #05060c 58%, #000 100%);
+    }
+
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100svh;
+      max-width: 540px;
+      aspect-ratio: 9 / 16;
+      background: #000;
+      overflow: hidden;
+      border-left: 2px solid rgba(255, 0, 240, 0.55);
+      border-right: 2px solid rgba(0, 255, 255, 0.45);
+      box-shadow:
+        0 0 25px rgba(255, 0, 240, 0.23),
+        0 0 35px rgba(0, 255, 255, 0.18);
+    }
+
+    video, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    video {
+      filter: contrast(1.08) brightness(0.72) saturate(0.95);
+    }
+
+    .dark-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(to bottom, rgba(0,0,0,0.18), transparent 30%, rgba(0,0,0,0.28)),
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255,255,255,0.022) 0px,
+          rgba(255,255,255,0.022) 1px,
+          transparent 2px,
+          transparent 6px
+        );
+      mix-blend-mode: screen;
+      opacity: 0.55;
+    }
+
+    .hud-frame {
+      position: absolute;
+      inset: 7px;
+      border: 1px solid rgba(255, 0, 240, 0.55);
+      box-shadow: inset 0 0 22px rgba(255, 0, 240, 0.16);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .panel {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: 12px;
+      width: 164px;
+      padding: 9px;
+      border-radius: 8px;
+      background: rgba(8, 7, 20, 0.72);
+      border: 1px solid rgba(255, 0, 240, 0.48);
+      box-shadow: 0 0 18px rgba(255, 0, 240, 0.18);
+      z-index: 5;
+      backdrop-filter: blur(6px);
+      font-size: 10px;
+      letter-spacing: 0.35px;
+      text-transform: uppercase;
+    }
+
+    .panel-title {
+      color: #ff39f2;
+      font-weight: 800;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 52px 1fr 24px;
+      align-items: center;
+      gap: 5px;
+      margin: 5px 0;
+      color: rgba(255,255,255,0.86);
+    }
+
+    .mini-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+    }
+
+    .mini-fill {
+      height: 100%;
+      width: 45%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #00fff0, #ff22ef);
+      box-shadow: 0 0 10px rgba(0,255,255,0.35);
+    }
+
+    .mode {
+      position: absolute;
+      top: max(16px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5;
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: #ff32f1;
+      text-transform: uppercase;
+      font-weight: 800;
+      text-shadow: 0 0 12px rgba(255, 0, 240, 0.7);
+    }
+
+    .gesture-card {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: calc(max(88px, env(safe-area-inset-bottom)) + 8px);
+      z-index: 5;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(3, 6, 13, 0.56);
+      border: 1px solid rgba(0, 255, 255, 0.28);
+      font-size: 9px;
+      line-height: 1.35;
+      color: rgba(255,255,255,0.78);
+      backdrop-filter: blur(5px);
+    }
+
+    .gesture-card b {
+      color: #00fff0;
+    }
+
+    .music-box {
+      position: absolute;
+      left: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      width: 170px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 0, 240, 0.35);
+      background: rgba(8, 7, 20, 0.68);
+      z-index: 5;
+      font-size: 10px;
+      backdrop-filter: blur(5px);
+    }
+
+    .music-box label {
+      display: block;
+      color: #ff39f2;
+      font-weight: 800;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .music-box input {
+      width: 100%;
+      font-size: 9px;
+      color: #fff;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .music-box button,
+    .mini-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 7px 8px;
+      color: #080812;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(90deg, #00fff0, #ff22ef);
+      font-size: 10px;
+      flex: 1;
+    }
+
+    .thumb-box {
+      position: absolute;
+      right: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      width: 94px;
+      height: 58px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(0,255,255,0.38);
+      background:
+        radial-gradient(circle at 30% 35%, rgba(255,0,240,0.75), transparent 35%),
+        radial-gradient(circle at 70% 35%, rgba(0,255,255,0.65), transparent 35%),
+        #090814;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(255,0,240,0.17);
+    }
+
+    .thumb-box span {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      color: white;
+      text-shadow: 0 0 12px rgba(255,255,255,0.6);
+    }
+
+    .start {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at center, rgba(255, 0, 240, 0.15), transparent 35%),
+        rgba(0, 0, 0, 0.86);
+      padding: 26px;
+      text-align: center;
+    }
+
+    .start h2 {
+      font-size: 28px;
+      line-height: 1.15;
+      margin: 0 0 12px;
+    }
+
+    .start p {
+      font-size: 14px;
+      line-height: 1.45;
+      margin: 0;
+      color: rgba(255,255,255,0.82);
+    }
+
+    .start button {
+      border: none;
+      border-radius: 999px;
+      padding: 14px 24px;
+      color: #080812;
+      font-weight: 900;
+      cursor: pointer;
+      background: linear-gradient(90deg, #00fff0, #ff22ef);
+      box-shadow: 0 0 20px rgba(255, 0, 240, 0.38);
+      margin-top: 18px;
+      font-size: 14px;
+    }
+
+    .status {
+      margin-top: 12px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.72);
+      line-height: 1.5;
+      max-width: 285px;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="canvas"></canvas>
+    <audio id="audio"></audio>
+
+    <div class="dark-layer"></div>
+    <div class="hud-frame"></div>
+    <div class="mode" id="modeLabel">MODEL</div>
+
+    <div class="panel">
+      <div class="panel-title"><span>GESTURE FX</span><span id="handCount">0</span></div>
+
+      <div class="row"><span>INPUT</span><div class="mini-bar"><div class="mini-fill" id="inputBar"></div></div><span id="inputValue">0</span></div>
+      <div class="row"><span>FLOW</span><div class="mini-bar"><div class="mini-fill" id="flowBar"></div></div><span id="flowValue">0</span></div>
+      <div class="row"><span>LEFT</span><div class="mini-bar"><div class="mini-fill" id="leftBar"></div></div><span id="leftValue">--</span></div>
+      <div class="row"><span>RIGHT</span><div class="mini-bar"><div class="mini-fill" id="rightBar"></div></div><span id="rightValue">--</span></div>
+      <div class="row"><span>LINK</span><div class="mini-bar"><div class="mini-fill" id="linkBar"></div></div><span id="linkValue">OFF</span></div>
+    </div>
+
+    <div class="gesture-card" id="gestureText">
+      <b>SYSTEM:</b> arahkan dua tangan ke kamera. Gesture terbaca: OPEN, FIST, PINCH, POINT, PEACE, ROCK.
+    </div>
+
+    <div class="music-box">
+      <label>Upload Music</label>
+      <input type="file" id="musicInput" accept="audio/*">
+      <div class="btn-row">
+        <button id="playMusicBtn">PLAY</button>
+        <button id="fullscreenBtn" class="mini-btn">FULL</button>
+      </div>
+    </div>
+
+    <div class="thumb-box">
+      <span>CNK</span>
+    </div>
+
+    <div class="start" id="startScreen">
+      <h2>Gesture FX Mobile</h2>
+      <p>Style seperti referensi: detect gesture, panel DJ FX, dua warna tangan, wave connector, dan lingkaran besar.</p>
+      <button id="startBtn">MULAI KAMERA</button>
+      <div class="status" id="status">Buka lewat Chrome Android / GitHub Pages HTTPS, lalu izinkan kamera.</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest";
+
+    const stage = document.getElementById("stage");
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const audio = document.getElementById("audio");
+
+    const startBtn = document.getElementById("startBtn");
+    const startScreen = document.getElementById("startScreen");
+    const statusText = document.getElementById("status");
+    const handCount = document.getElementById("handCount");
+    const gestureText = document.getElementById("gestureText");
+
+    const inputBar = document.getElementById("inputBar");
+    const flowBar = document.getElementById("flowBar");
+    const leftBar = document.getElementById("leftBar");
+    const rightBar = document.getElementById("rightBar");
+    const linkBar = document.getElementById("linkBar");
+
+    const inputValue = document.getElementById("inputValue");
+    const flowValue = document.getElementById("flowValue");
+    const leftValue = document.getElementById("leftValue");
+    const rightValue = document.getElementById("rightValue");
+    const linkValue = document.getElementById("linkValue");
+    const modeLabel = document.getElementById("modeLabel");
+
+    const musicInput = document.getElementById("musicInput");
+    const playMusicBtn = document.getElementById("playMusicBtn");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+
+    let handLandmarker;
+    let running = false;
+    let lastDetectTime = 0;
+    let lastHands = [];
+    let lastHandedness = [];
+    let audioContext;
+    let analyser;
+    let sourceNode;
+
+    const DETECT_INTERVAL_MS = 65;
+
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],
+      [0,17]
+    ];
+
+    function resizeCanvas() {
+      if (!video.videoWidth || !video.videoHeight) return;
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+      }
+    }
+
+    function dist(a, b) {
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function dot(x, y, r, color) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+
+    function line(x1, y1, x2, y2, color, width = 2) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+
+    function circle(x, y, r, color, width = 2) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+
+    function isFingerExtended(lm, tip, pip) {
+      return lm[tip].y < lm[pip].y;
+    }
+
+    function detectGesture(lm) {
+      const thumbIndex = dist(lm[4], lm[8]);
+      const palmSize = dist(lm[0], lm[9]) || 0.1;
+
+      const index = isFingerExtended(lm, 8, 6);
+      const middle = isFingerExtended(lm, 12, 10);
+      const ring = isFingerExtended(lm, 16, 14);
+      const pinky = isFingerExtended(lm, 20, 18);
+
+      const extendedCount = [index, middle, ring, pinky].filter(Boolean).length;
+
+      if (thumbIndex < palmSize * 0.38) return "PINCH";
+      if (extendedCount === 0) return "FIST";
+      if (index && middle && ring && pinky) return "OPEN";
+      if (index && !middle && !ring && !pinky) return "POINT";
+      if (index && middle && !ring && !pinky) return "PEACE";
+      if (index && !middle && !ring && pinky) return "ROCK";
+
+      return "GESTURE";
+    }
+
+    function getCenter(lm) {
+      let x = 0, y = 0;
+      for (const p of lm) {
+        x += p.x;
+        y += p.y;
+      }
+      return { x: x / lm.length, y: y / lm.length };
+    }
+
+    function getRadius(lm, center) {
+      let maxDist = 0;
+      for (const p of lm) {
+        const d = dist(p, center);
+        if (d > maxDist) maxDist = d;
+      }
+      return maxDist;
+    }
+
+    function drawWave(a, b, color) {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.sqrt(dx * dx + dy * dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+
+      ctx.beginPath();
+
+      for (let i = 0; i <= 42; i++) {
+        const t = i / 42;
+        const x = a.x + dx * t;
+        const y = a.y + dy * t;
+        const amp = Math.sin(t * Math.PI * 6 + performance.now() / 130) * 9;
+        const px = x + nx * amp;
+        const py = y + ny * amp;
+
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.7;
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = color;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    function drawBigCircles(time) {
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.lineWidth = 2.2;
+      ctx.shadowBlur = 16;
+
+      ctx.shadowColor = "#ffd36a";
+      circle(w * 0.28 + Math.sin(time / 1100) * 18, h * 0.47, Math.min(w,h) * 0.36, "rgba(255, 210, 90, 0.36)", 2);
+
+      ctx.shadowColor = "#4d7cff";
+      circle(w * 0.73 + Math.cos(time / 900) * 16, h * 0.48, Math.min(w,h) * 0.41, "rgba(70, 120, 255, 0.48)", 2.4);
+
+      ctx.shadowBlur = 0;
+    }
+
+    function drawHand(lm, index) {
+      const w = canvas.width;
+      const h = canvas.height;
+
+      const color = index === 0 ? "#ff22ef" : "#00fff0";
+      const soft = index === 0 ? "rgba(255,34,239,.38)" : "rgba(0,255,240,.38)";
+
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = color;
+
+      for (const [a, b] of HAND_CONNECTIONS) {
+        line(lm[a].x * w, lm[a].y * h, lm[b].x * w, lm[b].y * h, color, 2);
+      }
+
+      lm.forEach((p, i) => {
+        const isTip = [4,8,12,16,20].includes(i);
+        dot(p.x * w, p.y * h, isTip ? 4.5 : 2.8, isTip ? color : "#ffffff");
+      });
+
+      const c = getCenter(lm);
+      const r = Math.max(36, getRadius(lm, c) * Math.min(w,h) * 1.8);
+      const cx = c.x * w;
+      const cy = c.y * h;
+
+      circle(cx, cy, r, soft, 2);
+      circle(cx, cy, r + 11, color, 1.4);
+
+      ctx.shadowBlur = 0;
+
+      return { x: cx, y: cy, r, gesture: detectGesture(lm), color };
+    }
+
+    function setBar(el, value) {
+      el.style.width = Math.max(0, Math.min(100, value)) + "%";
+    }
+
+    function updateUI(handInfo) {
+      handCount.textContent = handInfo.length;
+      inputValue.textContent = handInfo.length;
+      setBar(inputBar, handInfo.length * 50);
+
+      if (handInfo[0]) {
+        leftValue.textContent = handInfo[0].gesture.slice(0, 2);
+        setBar(leftBar, 85);
+      } else {
+        leftValue.textContent = "--";
+        setBar(leftBar, 10);
+      }
+
+      if (handInfo[1]) {
+        rightValue.textContent = handInfo[1].gesture.slice(0, 2);
+        setBar(rightBar, 85);
+      } else {
+        rightValue.textContent = "--";
+        setBar(rightBar, 10);
+      }
+
+      if (handInfo.length >= 2) {
+        const dx = handInfo[0].x - handInfo[1].x;
+        const dy = handInfo[0].y - handInfo[1].y;
+        const d = Math.sqrt(dx*dx + dy*dy);
+        const flow = Math.max(10, Math.min(100, 100 - d / 6));
+        flowValue.textContent = Math.round(flow);
+        setBar(flowBar, flow);
+        setBar(linkBar, 100);
+        linkValue.textContent = "ON";
+        modeLabel.textContent = handInfo[0].gesture + " / " + handInfo[1].gesture;
+        gestureText.innerHTML = "<b>BOT:</b> left hand: " + handInfo[0].gesture + " · right hand: " + handInfo[1].gesture + " · connection active · wave modulation enabled.";
+      } else if (handInfo.length === 1) {
+        flowValue.textContent = "35";
+        setBar(flowBar, 35);
+        setBar(linkBar, 20);
+        linkValue.textContent = "OFF";
+        modeLabel.textContent = handInfo[0].gesture;
+        gestureText.innerHTML = "<b>BOT:</b> one hand detected · gesture: " + handInfo[0].gesture + " · show second hand to activate connector.";
+      } else {
+        flowValue.textContent = "0";
+        setBar(flowBar, 8);
+        setBar(linkBar, 8);
+        linkValue.textContent = "OFF";
+        modeLabel.textContent = "MODEL";
+        gestureText.innerHTML = "<b>SYSTEM:</b> arahkan dua tangan ke kamera. Gesture terbaca: OPEN, FIST, PINCH, POINT, PEACE, ROCK.";
+      }
+    }
+
+    async function loadModels() {
+      statusText.textContent = "Loading gesture model...";
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+      );
+
+      handLandmarker = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate: "CPU"
+        },
+        runningMode: "VIDEO",
+        numHands: 2,
+        minHandDetectionConfidence: 0.42,
+        minHandPresenceConfidence: 0.42,
+        minTrackingConfidence: 0.42
+      });
+    }
+
+    async function startCamera() {
+      await loadModels();
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 360 },
+          height: { ideal: 640 },
+          frameRate: { ideal: 18, max: 20 },
+          facingMode: "user"
+        },
+        audio: false
+      });
+
+      video.srcObject = stream;
+
+      video.addEventListener("loadeddata", () => {
+        resizeCanvas();
+        startScreen.style.display = "none";
+        running = true;
+        loop();
+      });
+    }
+
+    function loop() {
+      if (!running) return;
+
+      resizeCanvas();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const now = performance.now();
+
+      try {
+        drawBigCircles(now);
+
+        if (now - lastDetectTime > DETECT_INTERVAL_MS) {
+          const result = handLandmarker.detectForVideo(video, now);
+          lastHands = result.landmarks || [];
+          lastHandedness = result.handedness || [];
+          lastDetectTime = now;
+        }
+
+        const handInfo = lastHands.map((lm, i) => drawHand(lm, i));
+
+        if (handInfo.length >= 2) {
+          drawWave(handInfo[0], handInfo[1], "rgba(100,255,210,.92)");
+          const mx = (handInfo[0].x + handInfo[1].x) / 2;
+          const my = (handInfo[0].y + handInfo[1].y) / 2;
+          circle(mx, my, 18, "rgba(255,255,255,.85)", 2);
+          dot(mx, my, 4.2, "#00fff0");
+        }
+
+        updateUI(handInfo);
+      } catch (err) {
+        console.error(err);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    function setupAudioAnalyzer() {
+      if (audioContext) return;
+      audioContext = new AudioContext();
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 32;
+      sourceNode = audioContext.createMediaElementSource(audio);
+      sourceNode.connect(analyser);
+      analyser.connect(audioContext.destination);
+    }
+
+    musicInput.addEventListener("change", () => {
+      const file = musicInput.files[0];
+      if (!file) return;
+      audio.src = URL.createObjectURL(file);
+      audio.loop = true;
+      playMusicBtn.textContent = "PLAY";
+    });
+
+    playMusicBtn.addEventListener("click", async () => {
+      if (!audio.src) {
+        alert("Pilih file musik MP3 dulu.");
+        return;
+      }
+
+      setupAudioAnalyzer();
+
+      if (audioContext.state === "suspended") {
+        await audioContext.resume();
+      }
+
+      if (audio.paused) {
+        await audio.play();
+        playMusicBtn.textContent = "PAUSE";
+      } else {
+        audio.pause();
+        playMusicBtn.textContent = "PLAY";
+      }
+    });
+
+    fullscreenBtn.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) await stage.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch (err) {
+        console.log(err);
+      }
+    });
+
+    startBtn.addEventListener("click", async () => {
+      try {
+        startBtn.disabled = true;
+        await startCamera();
+      } catch (err) {
+        console.error(err);
+        statusText.textContent = "Gagal membuka kamera. Buka lewat Chrome Android dengan link HTTPS, lalu izinkan kamera.";
+        startBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
